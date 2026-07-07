@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Qibla Compass</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0f1620;
+    color: #eef2f6;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 40px;
+    min-height: 100vh;
+  }
+  h1 { font-size: 20px; font-weight: 600; margin-bottom: 2px; }
+  .subtitle { color: #8b98a8; font-size: 14px; margin-bottom: 24px; }
+
+  .compass-outer {
+    position: relative;
+    width: 280px;
+    height: 280px;
+    margin-bottom: 20px;
+  }
+  .fixed-pointer {
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 22px;
+    color: #ffd76a;
+    z-index: 5;
+  }
+  .compass-ring {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 50%, #1a2332 0%, #131a26 100%);
+    border: 2px solid #2a3646;
+    transition: transform 0.12s linear;
+  }
+  .dir {
+    position: absolute;
+    font-size: 13px;
+    font-weight: 700;
+    color: #56637a;
+  }
+  .dir.n { top: 10px; left: 50%; transform: translateX(-50%); color: #ffd76a; }
+  .dir.e { right: 12px; top: 50%; transform: translateY(-50%); }
+  .dir.s { bottom: 10px; left: 50%; transform: translateX(-50%); }
+  .dir.w { left: 12px; top: 50%; transform: translateY(-50%); }
+
+  .qibla-marker {
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 4px; height: 118px;
+    transform-origin: top center;
+    margin-left: -2px;
+    background: linear-gradient(180deg, #2ea86b, transparent);
+    border-radius: 4px;
+  }
+  .qibla-icon {
+    position: absolute;
+    top: -18px; left: 50%;
+    font-size: 26px;
+    display: inline-block;
+  }
+  .center-dot {
+    position: absolute;
+    top: 50%; left: 50%;
+    width: 10px; height: 10px;
+    background: #ffd76a;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 4;
+  }
+
+  .info-box {
+    background: #182233;
+    border-radius: 14px;
+    padding: 16px 20px;
+    width: 100%;
+    max-width: 320px;
+    text-align: center;
+  }
+  .info-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 15px; }
+  .info-row .label { color: #8b98a8; }
+  .info-row .value { font-weight: 600; }
+
+  .status-text {
+    color: #8b98a8;
+    font-size: 13px;
+    text-align: center;
+    margin-top: 16px;
+    max-width: 300px;
+    line-height: 1.5;
+  }
+
+  .permission-btn {
+    margin-top: 20px;
+    background: #2ea86b;
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+  <h1 id="titleText">Кибла</h1>
+  <div class="subtitle" id="subtitleText">Направление на Каабу</div>
+
+  <div class="compass-outer">
+    <div class="fixed-pointer">▲</div>
+    <div class="compass-ring" id="ring">
+      <span class="dir n">N</span>
+      <span class="dir e">E</span>
+      <span class="dir s">S</span>
+      <span class="dir w">W</span>
+      <div class="qibla-marker" id="qiblaMarker">
+        <span class="qibla-icon" id="qiblaIcon">🕋</span>
+      </div>
+    </div>
+    <div class="center-dot"></div>
+  </div>
+
+  <div class="info-box">
+    <div class="info-row">
+      <span class="label" id="bearingLabel">Азимут</span>
+      <span class="value" id="bearingValue">—</span>
+    </div>
+    <div class="info-row">
+      <span class="label" id="distanceLabel">Расстояние</span>
+      <span class="value" id="distanceValue">—</span>
+    </div>
+  </div>
+
+  <button class="permission-btn hidden" id="permissionBtn">Разрешить доступ к компасу</button>
+  <div class="status-text" id="statusText"></div>
+
+<script>
+  const TEXTS = {
+    ru: {
+      title: "Кибла", subtitle: "Направление на Каабу",
+      permission: "Разрешить доступ к компасу",
+      gettingLocation: "Определяю ваше местоположение...",
+      locationDenied: "Не удалось получить геолокацию. Разрешите доступ в настройках браузера и обновите страницу.",
+      noCompass: "Датчик компаса недоступен. Показываю направление относительно севера — сориентируйтесь по обычному компасу.",
+      calibrateHint: "Если стрелка «дрожит», покачайте телефон восьмёркой для калибровки компаса.",
+      bearing: "Азимут", distance: "Расстояние", km: "км",
+    },
+    en: {
+      title: "Qibla", subtitle: "Direction to the Kaaba",
+      permission: "Allow compass access",
+      gettingLocation: "Getting your location...",
+      locationDenied: "Couldn't get your location. Please allow access in browser settings and reload.",
+      noCompass: "Compass sensor unavailable. Showing direction relative to true north — orient using a regular compass.",
+      calibrateHint: "If the arrow jitters, wave your phone in a figure-8 to calibrate the compass.",
+      bearing: "Bearing", distance: "Distance", km: "km",
+    },
+    uz: {
+      title: "Qibla", subtitle: "Ka'baga yo'nalish",
+      permission: "Kompasga ruxsat berish",
+      gettingLocation: "Joylashuvingiz aniqlanmoqda...",
+      locationDenied: "Joylashuvni aniqlab bo'lmadi. Brauzer sozlamalarida ruxsat bering va sahifani yangilang.",
+      noCompass: "Kompas sensori mavjud emas. Shimolga nisbatan yo'nalish ko'rsatilmoqda — oddiy kompasdan foydalaning.",
+      calibrateHint: "Agar strelka tebransa, telefoningizni 8 raqami shaklida silkiting.",
+      bearing: "Azimut", distance: "Masofa", km: "km",
+    },
+    ar: {
+      title: "القبلة", subtitle: "اتجاه الكعبة",
+      permission: "السماح بالوصول إلى البوصلة",
+      gettingLocation: "جارٍ تحديد موقعك...",
+      locationDenied: "تعذر تحديد الموقع. يرجى السماح بالوصول من إعدادات المتصفح وإعادة تحميل الصفحة.",
+      noCompass: "مستشعر البوصلة غير متوفر. يتم عرض الاتجاه بالنسبة للشمال — استخدم بوصلة عادية.",
+      calibrateHint: "إذا اهتز السهم، حرّك هاتفك على شكل رقم 8 لمعايرة البوصلة.",
+      bearing: "الاتجاه", distance: "المسافة", km: "كم",
+    },
+  };
+
+  const params = new URLSearchParams(window.location.search);
+  const lang = TEXTS[params.get("lang")] ? params.get("lang") : "ru";
+  const t = TEXTS[lang];
+
+  document.getElementById("titleText").textContent = t.title;
+  document.getElementById("subtitleText").textContent = t.subtitle;
+  document.getElementById("bearingLabel").textContent = t.bearing;
+  document.getElementById("distanceLabel").textContent = t.distance;
+  document.getElementById("permissionBtn").textContent = t.permission;
+  document.title = t.title;
+  if (lang === "ar") document.body.style.direction = "rtl";
+
+  if (window.Telegram && window.Telegram.WebApp) {
+    Telegram.WebApp.ready();
+    Telegram.WebApp.expand();
+  }
+
+  const KAABA_LAT = 21.4225;
+  const KAABA_LON = 39.8262;
+
+  function toRad(deg) { return deg * Math.PI / 180; }
+  function toDeg(rad) { return rad * 180 / Math.PI; }
+
+  function calculateBearing(lat, lon) {
+    const lat1 = toRad(lat);
+    const lat2 = toRad(KAABA_LAT);
+    const deltaLon = toRad(KAABA_LON - lon);
+    const x = Math.sin(deltaLon) * Math.cos(lat2);
+    const y = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(deltaLon);
+    let bearing = toDeg(Math.atan2(x, y));
+    return (bearing + 360) % 360;
+  }
+
+  function calculateDistanceKm(lat, lon) {
+    const R = 6371;
+    const lat1 = toRad(lat);
+    const lat2 = toRad(KAABA_LAT);
+    const dLat = toRad(KAABA_LAT - lat);
+    const dLon = toRad(KAABA_LON - lon);
+    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  }
+
+  const ring = document.getElementById("ring");
+  const qiblaMarker = document.getElementById("qiblaMarker");
+  const qiblaIcon = document.getElementById("qiblaIcon");
+  const statusText = document.getElementById("statusText");
+  const permissionBtn = document.getElementById("permissionBtn");
+
+  let qiblaBearing = null;
+  let hasCompass = false;
+
+  function updateInfoBox() {
+    if (qiblaBearing === null) return;
+    document.getElementById("bearingValue").textContent = Math.round(qiblaBearing) + "°";
+  }
+
+  function renderStatic() {
+    qiblaMarker.style.transform = `rotate(${qiblaBearing}deg)`;
+    qiblaIcon.style.transform = `translateX(-50%) rotate(${-qiblaBearing}deg)`;
+    statusText.textContent = t.noCompass;
+  }
+
+  function handleOrientation(event) {
+    let heading = null;
+    if (typeof event.webkitCompassHeading === "number") {
+      heading = event.webkitCompassHeading;
+    } else if (event.absolute === true && event.alpha !== null) {
+      heading = 360 - event.alpha;
+    } else if (event.alpha !== null) {
+      heading = 360 - event.alpha;
+    }
+    if (heading === null || qiblaBearing === null) return;
+
+    hasCompass = true;
+    statusText.textContent = t.calibrateHint;
+
+    ring.style.transform = `rotate(${-heading}deg)`;
+    qiblaMarker.style.transform = `rotate(${qiblaBearing}deg)`;
+    qiblaIcon.style.transform = `translateX(-50%) rotate(${heading - qiblaBearing}deg)`;
+  }
+
+  function startCompass() {
+    if (typeof DeviceOrientationEvent !== "undefined" &&
+        typeof DeviceOrientationEvent.requestPermission === "function") {
+      permissionBtn.classList.remove("hidden");
+      permissionBtn.onclick = () => {
+        DeviceOrientationEvent.requestPermission().then(response => {
+          if (response === "granted") {
+            permissionBtn.classList.add("hidden");
+            window.addEventListener("deviceorientation", handleOrientation, true);
+          }
+        }).catch(() => {});
+      };
+    } else if (window.DeviceOrientationEvent) {
+      window.addEventListener("deviceorientationabsolute", handleOrientation, true);
+      window.addEventListener("deviceorientation", handleOrientation, true);
+    }
+
+    setTimeout(() => {
+      if (!hasCompass && qiblaBearing !== null) renderStatic();
+    }, 1200);
+  }
+
+  statusText.textContent = t.gettingLocation;
+
+  if (navigator.geolocation) {
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const { latitude, longitude } = position.coords;
+        qiblaBearing = calculateBearing(latitude, longitude);
+        const distance = calculateDistanceKm(latitude, longitude);
+        document.getElementById("distanceValue").textContent = Math.round(distance) + " " + t.km;
+        updateInfoBox();
+        statusText.textContent = "";
+        startCompass();
+      },
+      () => {
+        statusText.textContent = t.locationDenied;
+      },
+      { enableHighAccuracy: true }
+    );
+  } else {
+    statusText.textContent = t.locationDenied;
+  }
+</script>
+</body>
+</html>
