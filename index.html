@@ -34,6 +34,11 @@
     font-size: 22px;
     color: #ffd76a;
     z-index: 5;
+    transition: color 0.3s;
+  }
+  .fixed-pointer.aligned {
+    color: #2ea86b;
+    filter: drop-shadow(0 0 8px #2ea86b);
   }
   .compass-ring {
     position: absolute;
@@ -63,6 +68,11 @@
     margin-left: -2px;
     background: linear-gradient(180deg, #2ea86b, transparent);
     border-radius: 4px;
+    transition: background 0.3s;
+  }
+  .qibla-marker.aligned {
+    background: linear-gradient(180deg, #ffd76a, transparent);
+    filter: drop-shadow(0 0 6px #ffd76a);
   }
   .qibla-icon {
     position: absolute;
@@ -78,6 +88,24 @@
     border-radius: 50%;
     transform: translate(-50%, -50%);
     z-index: 4;
+  }
+
+  .hint-box {
+    background: #1e2d42;
+    border-radius: 12px;
+    padding: 10px 16px;
+    width: 100%;
+    max-width: 320px;
+    text-align: center;
+    font-size: 13px;
+    color: #8b98a8;
+    margin-bottom: 12px;
+    line-height: 1.5;
+  }
+  .hint-box.aligned {
+    background: #1a3a2a;
+    color: #2ea86b;
+    font-weight: 600;
   }
 
   .info-box {
@@ -112,7 +140,6 @@
     font-weight: 600;
     cursor: pointer;
   }
-  .hidden { display: none !important; }
 </style>
 </head>
 <body>
@@ -121,7 +148,7 @@
   <div class="subtitle" id="subtitleText">Направление на Каабу</div>
 
   <div class="compass-outer">
-    <div class="fixed-pointer">▲</div>
+    <div class="fixed-pointer" id="fixedPointer">▲</div>
     <div class="compass-ring" id="ring">
       <span class="dir n">N</span>
       <span class="dir e">E</span>
@@ -132,6 +159,10 @@
       </div>
     </div>
     <div class="center-dot"></div>
+  </div>
+
+  <div class="hint-box" id="hintBox">
+    Поворачивайтесь пока 🕋 не окажется под жёлтой стрелкой ▲
   </div>
 
   <div class="info-box">
@@ -145,7 +176,7 @@
     </div>
   </div>
 
-  <button class="permission-btn hidden" id="permissionBtn">Разрешить доступ к компасу</button>
+  <button class="permission-btn" id="permissionBtn" style="display:none">Разрешить доступ к компасу</button>
   <div class="status-text" id="statusText"></div>
 
 <script>
@@ -154,51 +185,60 @@
       title: "Кибла", subtitle: "Направление на Каабу",
       permission: "Разрешить доступ к компасу",
       gettingLocation: "Определяю ваше местоположение...",
-      locationDenied: "Не удалось получить геолокацию. Разрешите доступ в настройках браузера и обновите страницу.",
-      noCompass: "Датчик компаса недоступен. Показываю направление относительно севера — сориентируйтесь по обычному компасу.",
-      calibrateHint: "Если стрелка «дрожит», покачайте телефон восьмёркой для калибровки компаса.",
+      locationDenied: "Не удалось получить геолокацию. Разрешите доступ в настройках браузера.",
+      noCompass: "Датчик компаса недоступен. Азимут: {degrees}° от севера.",
+      calibrate: "Для калибровки компаса покачайте телефон восьмёркой.",
+      aligned: "✅ Вы смотрите на Каабу!",
+      hint: "Поворачивайтесь пока 🕋 не окажется под жёлтой стрелкой ▲",
       bearing: "Азимут", distance: "Расстояние", km: "км",
     },
     en: {
       title: "Qibla", subtitle: "Direction to the Kaaba",
       permission: "Allow compass access",
       gettingLocation: "Getting your location...",
-      locationDenied: "Couldn't get your location. Please allow access in browser settings and reload.",
-      noCompass: "Compass sensor unavailable. Showing direction relative to true north — orient using a regular compass.",
-      calibrateHint: "If the arrow jitters, wave your phone in a figure-8 to calibrate the compass.",
+      locationDenied: "Couldn't get location. Please allow access in browser settings.",
+      noCompass: "Compass unavailable. Bearing: {degrees}° from north.",
+      calibrate: "Wave your phone in a figure-8 to calibrate the compass.",
+      aligned: "✅ You are facing the Kaaba!",
+      hint: "Turn until 🕋 is under the yellow arrow ▲",
       bearing: "Bearing", distance: "Distance", km: "km",
     },
     uz: {
       title: "Qibla", subtitle: "Ka'baga yo'nalish",
       permission: "Kompasga ruxsat berish",
       gettingLocation: "Joylashuvingiz aniqlanmoqda...",
-      locationDenied: "Joylashuvni aniqlab bo'lmadi. Brauzer sozlamalarida ruxsat bering va sahifani yangilang.",
-      noCompass: "Kompas sensori mavjud emas. Shimolga nisbatan yo'nalish ko'rsatilmoqda — oddiy kompasdan foydalaning.",
-      calibrateHint: "Agar strelka tebransa, telefoningizni 8 raqami shaklida silkiting.",
+      locationDenied: "Joylashuv aniqlanmadi. Brauzer sozlamalarida ruxsat bering.",
+      noCompass: "Kompas mavjud emas. Azimut: {degrees}° shimoldan.",
+      calibrate: "Kompasni sozlash uchun telefoningizni 8 shaklida silkiting.",
+      aligned: "✅ Siz Ka'baga qaraysiz!",
+      hint: "🕋 sariq strelka ▲ ostiga kelguncha aylaning",
       bearing: "Azimut", distance: "Masofa", km: "km",
     },
     ar: {
       title: "القبلة", subtitle: "اتجاه الكعبة",
       permission: "السماح بالوصول إلى البوصلة",
       gettingLocation: "جارٍ تحديد موقعك...",
-      locationDenied: "تعذر تحديد الموقع. يرجى السماح بالوصول من إعدادات المتصفح وإعادة تحميل الصفحة.",
-      noCompass: "مستشعر البوصلة غير متوفر. يتم عرض الاتجاه بالنسبة للشمال — استخدم بوصلة عادية.",
-      calibrateHint: "إذا اهتز السهم، حرّك هاتفك على شكل رقم 8 لمعايرة البوصلة.",
+      locationDenied: "تعذر تحديد الموقع. يرجى السماح من إعدادات المتصفح.",
+      noCompass: "البوصلة غير متوفرة. الاتجاه: {degrees}° من الشمال.",
+      calibrate: "حرّك هاتفك على شكل 8 لمعايرة البوصلة.",
+      aligned: "✅ أنت تواجه الكعبة!",
+      hint: "استدر حتى تكون 🕋 تحت السهم الأصفر ▲",
       bearing: "الاتجاه", distance: "المسافة", km: "كم",
     },
   };
 
   const params = new URLSearchParams(window.location.search);
-  const lang = TEXTS[params.get("lang")] ? params.get("lang") : "ru";
-  const t = TEXTS[lang];
+  const langKey = TEXTS[params.get("lang")] ? params.get("lang") : "ru";
+  const t = TEXTS[langKey];
 
   document.getElementById("titleText").textContent = t.title;
   document.getElementById("subtitleText").textContent = t.subtitle;
   document.getElementById("bearingLabel").textContent = t.bearing;
   document.getElementById("distanceLabel").textContent = t.distance;
   document.getElementById("permissionBtn").textContent = t.permission;
+  document.getElementById("hintBox").textContent = t.hint;
   document.title = t.title;
-  if (lang === "ar") document.body.style.direction = "rtl";
+  if (langKey === "ar") document.body.style.direction = "rtl";
 
   if (window.Telegram && window.Telegram.WebApp) {
     Telegram.WebApp.ready();
@@ -207,113 +247,136 @@
 
   const KAABA_LAT = 21.4225;
   const KAABA_LON = 39.8262;
+  const ALIGN_THRESHOLD = 5; // градусов — считаем "направлен на Каабу"
 
   function toRad(deg) { return deg * Math.PI / 180; }
   function toDeg(rad) { return rad * 180 / Math.PI; }
 
   function calculateBearing(lat, lon) {
-    const lat1 = toRad(lat);
-    const lat2 = toRad(KAABA_LAT);
+    const lat1 = toRad(lat), lat2 = toRad(KAABA_LAT);
     const deltaLon = toRad(KAABA_LON - lon);
     const x = Math.sin(deltaLon) * Math.cos(lat2);
     const y = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(deltaLon);
-    let bearing = toDeg(Math.atan2(x, y));
-    return (bearing + 360) % 360;
+    return (toDeg(Math.atan2(x, y)) + 360) % 360;
   }
 
-  function calculateDistanceKm(lat, lon) {
+  function calculateDistance(lat, lon) {
     const R = 6371;
-    const lat1 = toRad(lat);
-    const lat2 = toRad(KAABA_LAT);
-    const dLat = toRad(KAABA_LAT - lat);
-    const dLon = toRad(KAABA_LON - lon);
-    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    return R * c;
+    const dLat = toRad(KAABA_LAT - lat), dLon = toRad(KAABA_LON - lon);
+    const a = Math.sin(dLat/2)**2 + Math.cos(toRad(lat)) * Math.cos(toRad(KAABA_LAT)) * Math.sin(dLon/2)**2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
   }
 
   const ring = document.getElementById("ring");
   const qiblaMarker = document.getElementById("qiblaMarker");
   const qiblaIcon = document.getElementById("qiblaIcon");
+  const fixedPointer = document.getElementById("fixedPointer");
+  const hintBox = document.getElementById("hintBox");
   const statusText = document.getElementById("statusText");
   const permissionBtn = document.getElementById("permissionBtn");
 
   let qiblaBearing = null;
   let hasCompass = false;
+  let wasAligned = false;
+  let lastVibration = 0;
 
-  function updateInfoBox() {
-    if (qiblaBearing === null) return;
-    document.getElementById("bearingValue").textContent = Math.round(qiblaBearing) + "°";
+  function angleDiff(a, b) {
+    let d = Math.abs(a - b) % 360;
+    return d > 180 ? 360 - d : d;
   }
 
-  function renderStatic() {
-    qiblaMarker.style.transform = `rotate(${qiblaBearing}deg)`;
-    qiblaIcon.style.transform = `translateX(-50%) rotate(${-qiblaBearing}deg)`;
-    statusText.textContent = t.noCompass;
+  function setAligned(aligned) {
+    if (aligned === wasAligned) return;
+    wasAligned = aligned;
+
+    fixedPointer.classList.toggle("aligned", aligned);
+    qiblaMarker.classList.toggle("aligned", aligned);
+
+    if (aligned) {
+      hintBox.textContent = t.aligned;
+      hintBox.classList.add("aligned");
+
+      // Вибрация при совмещении
+      const now = Date.now();
+      if (navigator.vibrate && now - lastVibration > 2000) {
+        navigator.vibrate([100, 50, 100, 50, 200]);
+        lastVibration = now;
+      }
+    } else {
+      hintBox.textContent = t.hint;
+      hintBox.classList.remove("aligned");
+    }
   }
 
   function handleOrientation(event) {
     let heading = null;
-    if (typeof event.webkitCompassHeading === "number") {
-      heading = event.webkitCompassHeading;
-    } else if (event.absolute === true && event.alpha !== null) {
-      heading = 360 - event.alpha;
+
+    // Приоритет: absolute DeviceOrientation (учитывает магнитное склонение)
+    if (event.absolute === true && event.alpha !== null) {
+      heading = (360 - event.alpha) % 360;
+    } else if (typeof event.webkitCompassHeading === "number") {
+      heading = event.webkitCompassHeading; // iOS — уже абсолютный
     } else if (event.alpha !== null) {
-      heading = 360 - event.alpha;
+      heading = (360 - event.alpha) % 360;
     }
+
     if (heading === null || qiblaBearing === null) return;
 
     hasCompass = true;
-    statusText.textContent = t.calibrateHint;
+    statusText.textContent = t.calibrate;
 
+    // Вращаем кольцо компаса
     ring.style.transform = `rotate(${-heading}deg)`;
     qiblaMarker.style.transform = `rotate(${qiblaBearing}deg)`;
     qiblaIcon.style.transform = `translateX(-50%) rotate(${heading - qiblaBearing}deg)`;
+
+    // Проверяем совмещение
+    const diff = angleDiff(heading, qiblaBearing);
+    setAligned(diff <= ALIGN_THRESHOLD);
   }
 
   function startCompass() {
     if (typeof DeviceOrientationEvent !== "undefined" &&
         typeof DeviceOrientationEvent.requestPermission === "function") {
-      permissionBtn.classList.remove("hidden");
+      // iOS 13+
+      permissionBtn.style.display = "block";
       permissionBtn.onclick = () => {
-        DeviceOrientationEvent.requestPermission().then(response => {
-          if (response === "granted") {
-            permissionBtn.classList.add("hidden");
+        DeviceOrientationEvent.requestPermission().then(r => {
+          if (r === "granted") {
+            permissionBtn.style.display = "none";
             window.addEventListener("deviceorientation", handleOrientation, true);
           }
         }).catch(() => {});
       };
-    } else if (window.DeviceOrientationEvent) {
+    } else {
+      // Android и другие
       window.addEventListener("deviceorientationabsolute", handleOrientation, true);
       window.addEventListener("deviceorientation", handleOrientation, true);
     }
 
     setTimeout(() => {
-      if (!hasCompass && qiblaBearing !== null) renderStatic();
-    }, 1200);
+      if (!hasCompass && qiblaBearing !== null) {
+        statusText.textContent = t.noCompass.replace("{degrees}", Math.round(qiblaBearing));
+      }
+    }, 1500);
   }
 
   statusText.textContent = t.gettingLocation;
 
-  if (navigator.geolocation) {
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const { latitude, longitude } = position.coords;
-        qiblaBearing = calculateBearing(latitude, longitude);
-        const distance = calculateDistanceKm(latitude, longitude);
-        document.getElementById("distanceValue").textContent = Math.round(distance) + " " + t.km;
-        updateInfoBox();
-        statusText.textContent = "";
-        startCompass();
-      },
-      () => {
-        statusText.textContent = t.locationDenied;
-      },
-      { enableHighAccuracy: true }
-    );
-  } else {
-    statusText.textContent = t.locationDenied;
-  }
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const { latitude, longitude } = pos.coords;
+      qiblaBearing = calculateBearing(latitude, longitude);
+      const dist = calculateDistance(latitude, longitude);
+
+      document.getElementById("bearingValue").textContent = Math.round(qiblaBearing) + "°";
+      document.getElementById("distanceValue").textContent = Math.round(dist) + " " + t.km;
+      statusText.textContent = "";
+      startCompass();
+    },
+    () => { statusText.textContent = t.locationDenied; },
+    { enableHighAccuracy: true }
+  );
 </script>
 </body>
 </html>
